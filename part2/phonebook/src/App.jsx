@@ -61,12 +61,16 @@ const App = () => {
           setNewNumber('')
           showNotification(`Updated ${returnedPerson.name}'s number`, 'success')
         })
-        .catch(() => {
-          showNotification(
-            `Information of ${existingPerson.name} has already been removed from server`,
-            'error'
-          )
-          setPersons(persons.filter((p) => p.id !== existingPerson.id))
+        .catch((error) => {
+          const message =
+            error.response?.data?.error ||
+            `Information of ${existingPerson.name} has already been removed from server`
+
+          showNotification(message, 'error')
+
+          if (error.response?.status === 404) {
+            setPersons(persons.filter((p) => p.id !== existingPerson.id))
+          }
         })
 
       return
@@ -77,12 +81,20 @@ const App = () => {
       number: trimmedNumber
     }
 
-    personService.create(personObject).then((returnedPerson) => {
-      setPersons(persons.concat(returnedPerson))
-      setNewName('')
-      setNewNumber('')
-      showNotification(`Added ${returnedPerson.name}`, 'success')
-    })
+    personService
+      .create(personObject)
+      .then((returnedPerson) => {
+        setPersons(persons.concat(returnedPerson))
+        setNewName('')
+        setNewNumber('')
+        showNotification(`Added ${returnedPerson.name}`, 'success')
+      })
+      .catch((error) => {
+        showNotification(
+          error.response?.data?.error || 'Failed to add person',
+          'error'
+        )
+      })
   }
 
   const deletePerson = (person) => {
