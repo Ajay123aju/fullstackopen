@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 import Filter from './components/Filter'
 import PersonForm from './components/PersonForm'
 import Persons from './components/Persons'
+import Notification from './components/Notification'
 import personService from './services/persons'
 
 const App = () => {
@@ -10,12 +11,21 @@ const App = () => {
   const [newName, setNewName] = useState('')
   const [newNumber, setNewNumber] = useState('')
   const [filter, setFilter] = useState('')
+  const [notification, setNotification] = useState(null)
 
   useEffect(() => {
     personService.getAll().then((initialPersons) => {
       setPersons(initialPersons)
     })
   }, [])
+
+  const showNotification = (message, type = 'success') => {
+    setNotification({ message, type })
+
+    setTimeout(() => {
+      setNotification(null)
+    }, 5000)
+  }
 
   const addPerson = (event) => {
     event.preventDefault()
@@ -49,6 +59,14 @@ const App = () => {
           )
           setNewName('')
           setNewNumber('')
+          showNotification(`Updated ${returnedPerson.name}'s number`, 'success')
+        })
+        .catch(() => {
+          showNotification(
+            `Information of ${existingPerson.name} has already been removed from server`,
+            'error'
+          )
+          setPersons(persons.filter((p) => p.id !== existingPerson.id))
         })
 
       return
@@ -63,6 +81,7 @@ const App = () => {
       setPersons(persons.concat(returnedPerson))
       setNewName('')
       setNewNumber('')
+      showNotification(`Added ${returnedPerson.name}`, 'success')
     })
   }
 
@@ -71,9 +90,19 @@ const App = () => {
 
     if (!confirmDelete) return
 
-    personService.remove(person.id).then(() => {
-      setPersons(persons.filter((p) => p.id !== person.id))
-    })
+    personService
+      .remove(person.id)
+      .then(() => {
+        setPersons(persons.filter((p) => p.id !== person.id))
+        showNotification(`Deleted ${person.name}`, 'success')
+      })
+      .catch(() => {
+        showNotification(
+          `Information of ${person.name} has already been removed from server`,
+          'error'
+        )
+        setPersons(persons.filter((p) => p.id !== person.id))
+      })
   }
 
   const personsToShow = persons.filter((person) =>
@@ -83,6 +112,8 @@ const App = () => {
   return (
     <div>
       <h2>Phonebook</h2>
+
+      <Notification notification={notification} />
 
       <Filter
         filter={filter}
@@ -101,10 +132,7 @@ const App = () => {
 
       <h3>Numbers</h3>
 
-      <Persons
-        persons={personsToShow}
-        handleDelete={deletePerson}
-      />
+      <Persons persons={personsToShow} handleDelete={deletePerson} />
     </div>
   )
 }
