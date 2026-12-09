@@ -1,9 +1,9 @@
 
 import { useState, useEffect } from 'react'
-import axios from 'axios'
 import Filter from './components/Filter'
 import PersonForm from './components/PersonForm'
 import Persons from './components/Persons'
+import personService from './services/persons'
 
 const App = () => {
   const [persons, setPersons] = useState([])
@@ -12,32 +12,68 @@ const App = () => {
   const [filter, setFilter] = useState('')
 
   useEffect(() => {
-    axios.get('http://localhost:3001/persons').then((response) => {
-      setPersons(response.data)
+    personService.getAll().then((initialPersons) => {
+      setPersons(initialPersons)
     })
   }, [])
 
   const addPerson = (event) => {
     event.preventDefault()
 
-    const nameExists = persons.some(
-      (person) => person.name.toLowerCase() === newName.trim().toLowerCase()
+    const trimmedName = newName.trim()
+    const trimmedNumber = newNumber.trim()
+
+    const existingPerson = persons.find(
+      (person) => person.name.toLowerCase() === trimmedName.toLowerCase()
     )
 
-    if (nameExists) {
-      alert(`${newName} is already added to phonebook`)
+    if (existingPerson) {
+      const confirmUpdate = window.confirm(
+        `${existingPerson.name} is already added to phonebook, replace the old number with a new one?`
+      )
+
+      if (!confirmUpdate) return
+
+      const updatedPerson = {
+        ...existingPerson,
+        number: trimmedNumber
+      }
+
+      personService
+        .update(existingPerson.id, updatedPerson)
+        .then((returnedPerson) => {
+          setPersons(
+            persons.map((person) =>
+              person.id === existingPerson.id ? returnedPerson : person
+            )
+          )
+          setNewName('')
+          setNewNumber('')
+        })
+
       return
     }
 
     const personObject = {
-      name: newName.trim(),
-      number: newNumber.trim(),
-      id: String(persons.length + 1)
+      name: trimmedName,
+      number: trimmedNumber
     }
 
-    setPersons(persons.concat(personObject))
-    setNewName('')
-    setNewNumber('')
+    personService.create(personObject).then((returnedPerson) => {
+      setPersons(persons.concat(returnedPerson))
+      setNewName('')
+      setNewNumber('')
+    })
+  }
+
+  const deletePerson = (person) => {
+    const confirmDelete = window.confirm(`Delete ${person.name} ?`)
+
+    if (!confirmDelete) return
+
+    personService.remove(person.id).then(() => {
+      setPersons(persons.filter((p) => p.id !== person.id))
+    })
   }
 
   const personsToShow = persons.filter((person) =>
@@ -64,7 +100,11 @@ const App = () => {
       />
 
       <h3>Numbers</h3>
-      <Persons persons={personsToShow} />
+
+      <Persons
+        persons={personsToShow}
+        handleDelete={deletePerson}
+      />
     </div>
   )
 }
